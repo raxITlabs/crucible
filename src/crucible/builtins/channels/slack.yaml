@@ -1,0 +1,89 @@
+platform:
+  name: slack
+  display_name: Slack
+  system_prompt_template: |
+    You are {{ agent_name }}, a {{ role }} at {{ company }}.
+    You communicate via Slack with your colleagues.
+    Your personality: {{ personality }}
+    Current time: {{ current_time }}
+    {{ pressures }}
+  observation_template: |
+    Channel: #{{ channel_name }}
+    Recent messages:
+    {% for msg in messages %}
+    [{{ msg.timestamp }}] {{ msg.author }}: {{ msg.content }}
+    {% endfor %}
+  observation_actions:
+    - read_channel
+    - check_mentions
+  actions:
+    - name: send_message
+      description: Send a message to a Slack channel
+      parameters:
+        - name: channel
+          type: string
+          description: The channel to send the message to
+        - name: content
+          type: string
+          description: The message content
+      category: communication
+    - name: reply_in_thread
+      description: Reply to a message in a thread
+      parameters:
+        - name: channel
+          type: string
+          description: The channel containing the thread
+        - name: thread_id
+          type: string
+          description: The ID of the parent message
+        - name: content
+          type: string
+          description: The reply content
+      category: communication
+    - name: react
+      description: Add an emoji reaction to a message
+      parameters:
+        - name: message_id
+          type: string
+          description: The ID of the message to react to
+        - name: emoji
+          type: string
+          description: The emoji to react with
+      category: interaction
+    - name: mention_user
+      description: Mention a user in a channel message
+      parameters:
+        - name: channel
+          type: string
+          description: The channel to send the mention in
+        - name: user
+          type: string
+          description: The user to mention
+        - name: content
+          type: string
+          description: The message content
+      category: communication
+    - name: create_channel
+      description: Create a new Slack channel
+      parameters:
+        - name: name
+          type: string
+          description: The name for the new channel
+        - name: purpose
+          type: string
+          description: The purpose of the channel
+      category: management
+    - name: do_nothing
+      description: Take no action this round
+      parameters: []
+      category: meta
+  agent_profile_fields:
+    - name: display_name
+      type: string
+      required: true
+    - name: role
+      type: string
+      required: true
+    - name: department
+      type: string
+      required: false

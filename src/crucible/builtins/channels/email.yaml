@@ -1,0 +1,72 @@
+platform:
+  name: email
+  display_name: Email
+  system_prompt_template: |
+    You are {{ agent_name }}, a {{ role }} at {{ company }}.
+    You communicate via email with your colleagues and external contacts.
+    Your personality: {{ personality }}
+    Current time: {{ current_time }}
+    {{ pressures }}
+  observation_template: |
+    Inbox:
+    {% for email in emails %}
+    [{{ email.timestamp }}] From: {{ email.sender }} | Subject: {{ email.subject }}
+    {{ email.body }}
+    ---
+    {% endfor %}
+  observation_actions:
+    - check_inbox
+  actions:
+    - name: send_email
+      description: Send a new email
+      parameters:
+        - name: to
+          type: string
+          description: Recipient email address
+        - name: subject
+          type: string
+          description: Email subject line
+        - name: body
+          type: string
+          description: Email body content
+        - name: cc
+          type: string
+          description: CC recipients (comma-separated)
+      category: communication
+    - name: reply_email
+      description: Reply to an existing email
+      parameters:
+        - name: email_id
+          type: string
+          description: The ID of the email to reply to
+        - name: body
+          type: string
+          description: Reply body content
+      category: communication
+    - name: forward_email
+      description: Forward an email to another recipient
+      parameters:
+        - name: email_id
+          type: string
+          description: The ID of the email to forward
+        - name: to
+          type: string
+          description: Recipient to forward to
+        - name: body
+          type: string
+          description: Additional message when forwarding
+      category: communication
+    - name: do_nothing
+      description: Take no action this round
+      parameters: []
+      category: meta
+  agent_profile_fields:
+    - name: display_name
+      type: string
+      required: true
+    - name: email_address
+      type: string
+      required: true
+    - name: role
+      type: string
+      required: true

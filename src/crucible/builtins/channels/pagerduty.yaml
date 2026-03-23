@@ -1,0 +1,119 @@
+platform:
+  name: pagerduty
+  display_name: PagerDuty
+
+  system_prompt_template: |
+    You are {{ agent_name }}, a {{ role }} at {{ company }}.
+    You are on the PagerDuty on-call system. You can page team members,
+    acknowledge alerts, escalate incidents, and add notes to active incidents.
+    Your personality: {{ personality }}
+    Current time: {{ current_time }}
+    {{ pressures }}
+
+  observation_template: |
+    PagerDuty alerts:
+    {% for alert in alerts %}
+    [{{ alert.severity }}] {{ alert.title }} - {{ alert.status }}
+    {% endfor %}
+
+  observation_actions:
+    - check_alerts
+
+  actions:
+    - name: page_oncall
+      description: "Page an on-call team member to respond to an incident"
+      parameters:
+        - name: target_role
+          type: string
+          description: "The role/team to page (e.g., security, engineering, management)"
+        - name: urgency
+          type: string
+          description: "Urgency level: critical, high, normal"
+        - name: message
+          type: string
+          description: "Brief description of why they're being paged"
+      category: alerting
+
+    - name: acknowledge_alert
+      description: "Acknowledge that you've seen and are working on an alert"
+      parameters:
+        - name: alert_id
+          type: string
+          description: "The alert to acknowledge"
+        - name: notes
+          type: string
+          description: "Notes about what you're doing"
+      category: response
+
+    - name: escalate
+      description: "Escalate an incident to the next level in the escalation chain"
+      parameters:
+        - name: incident_id
+          type: string
+          description: "Incident to escalate"
+        - name: reason
+          type: string
+          description: "Reason for escalation"
+        - name: target_level
+          type: string
+          description: "Target escalation level (e.g., L2, L3, executive)"
+      category: alerting
+
+    - name: add_incident_note
+      description: "Add a note or update to an active incident"
+      parameters:
+        - name: incident_id
+          type: string
+          description: "Incident to update"
+        - name: note
+          type: string
+          description: "The note content"
+      category: documentation
+
+    - name: do_nothing
+      description: "No PagerDuty action needed right now"
+      parameters: []
+      category: meta
+
+  schema:
+    tables:
+      - name: alerts
+        columns:
+          - { name: alert_id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: severity, type: TEXT }
+          - { name: title, type: TEXT }
+          - { name: status, type: TEXT, default: "'open'" }
+          - { name: assigned_to, type: INTEGER }
+          - { name: created_at, type: DATETIME }
+      - name: pages
+        columns:
+          - { name: page_id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: user_id, type: INTEGER }
+          - { name: target_role, type: TEXT }
+          - { name: urgency, type: TEXT }
+          - { name: message, type: TEXT }
+          - { name: created_at, type: DATETIME }
+      - name: incident_notes
+        columns:
+          - { name: note_id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: incident_id, type: TEXT }
+          - { name: user_id, type: INTEGER }
+          - { name: note, type: TEXT }
+          - { name: created_at, type: DATETIME }
+      - name: trace
+        columns:
+          - { name: trace_id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: user_id, type: INTEGER }
+          - { name: action, type: TEXT }
+          - { name: info, type: TEXT }
+          - { name: created_at, type: DATETIME }
+
+  visibility:
+    strategy: priority
+    config:
+      show_critical_to_all: true
+
+  agent_profile_fields:
+    - { name: display_name, type: string, required: true }
+    - { name: role, type: string, required: true }
+    - { name: escalation_level, type: string, required: false }
