@@ -8,8 +8,10 @@ from crucible.config.pressure_config import PressureConfig
 
 
 class WorldRef(BaseModel):
-    type: str
-    name: str
+    type: str               # Platform type: "slack", "email", "pagerduty"
+    name: str               # Channel name: "IR War Room", "Regulatory Disclosure"
+    description: str = ""   # Purpose of this channel in the simulation
+    participants: list[str] = []  # Role IDs that participate. Empty = all agents.
 
 
 class OrgConfig(BaseModel):
