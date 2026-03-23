@@ -28,12 +28,14 @@ class CrucibleEnv:
         pressure_configs: list[PressureConfig],
         db_dir: str,
         hours_per_round: float = 1.0,
+        world_participants: dict[str, list[str]] | None = None,
     ) -> None:
         self.pressure_engine = PressureEngine(pressure_configs, hours_per_round)
         self._hours_per_round = hours_per_round
 
         self.worlds: dict[str, dict[str, Any]] = {}
         self._tasks: list[asyncio.Task] = []
+        _participants = world_participants or {}
 
         for cfg in world_configs:
             channel = Channel()
@@ -47,6 +49,7 @@ class CrucibleEnv:
                 "platform": platform,
                 "channel": channel,
                 "db_path": db_path,
+                "participants": _participants.get(cfg.name, []),
             }
 
     async def start(self) -> None:
@@ -106,3 +109,13 @@ class CrucibleEnv:
     def get_pressure_text(self, role: str) -> str:
         """Return formatted pressure text for a given role."""
         return self.pressure_engine.format_for_prompt(role)
+
+    def get_worlds_for_role(self, role: str) -> list[str]:
+        """Return world names this role participates in.
+
+        If a world has no participants list, all roles participate (backward compat).
+        """
+        return [
+            name for name, world in self.worlds.items()
+            if not world.get("participants") or role in world["participants"]
+        ]
