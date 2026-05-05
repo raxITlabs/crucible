@@ -20,10 +20,12 @@ from crucible.agent.user_info import AgentInfo
 from crucible.agent.environment import ConfigurableEnvironment
 from crucible.environment.env import CrucibleEnv
 from crucible.environment.env_action import ManualAction, LLMAction
+from crucible.events import ActionEvent, PressureEvent
 from crucible.visibility.base import VisibilityStrategy
 
 __all__ = [
     "ActionConfig",
+    "ActionEvent",
     "ActivePressure",
     "AgentInfo",
     "Channel",
@@ -39,6 +41,7 @@ __all__ = [
     "PlatformRegistry",
     "PressureConfig",
     "PressureEngine",
+    "PressureEvent",
     "VisibilityStrategy",
     "WorldRef",
     "build_action_method",
