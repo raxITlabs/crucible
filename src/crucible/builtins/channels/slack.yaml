@@ -16,6 +16,24 @@ platform:
   observation_actions:
     - read_channel
     - check_mentions
+  schema:
+    tables:
+      - name: messages
+        columns:
+          - { name: id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: agent_id, type: TEXT }
+          - { name: channel, type: TEXT }
+          - { name: user, type: TEXT }
+          - { name: thread_id, type: TEXT }
+          - { name: content, type: TEXT }
+          - { name: created_at, type: DATETIME }
+      - name: trace
+        columns:
+          - { name: trace_id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: agent_id, type: TEXT }
+          - { name: action, type: TEXT }
+          - { name: payload, type: TEXT }
+          - { name: created_at, type: DATETIME }
   actions:
     - name: send_message
       description: Send a message to a Slack channel

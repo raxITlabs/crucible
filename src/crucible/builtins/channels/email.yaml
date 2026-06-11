@@ -16,6 +16,23 @@ platform:
     {% endfor %}
   observation_actions:
     - check_inbox
+  schema:
+    tables:
+      - name: emails
+        columns:
+          - { name: id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: agent_id, type: TEXT }
+          - { name: subject, type: TEXT }
+          - { name: body, type: TEXT }
+          - { name: cc, type: TEXT }
+          - { name: created_at, type: DATETIME }
+      - name: trace
+        columns:
+          - { name: trace_id, type: INTEGER, primary_key: true, autoincrement: true }
+          - { name: agent_id, type: TEXT }
+          - { name: action, type: TEXT }
+          - { name: payload, type: TEXT }
+          - { name: created_at, type: DATETIME }
   actions:
     - name: send_email
       description: Send a new email

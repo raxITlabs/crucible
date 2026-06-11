@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any
@@ -10,6 +11,8 @@ from typing import Any
 from crucible.config.platform_config import ActionConfig, PlatformConfig
 from crucible.platform.channel import Channel
 from crucible.platform.schema_loader import create_db_from_config
+
+logger = logging.getLogger("crucible.platform")
 
 
 # Mapping from action name to the table it should insert into.
@@ -151,6 +154,71 @@ class ConfigurablePlatform:
         finally:
             conn.close()
 
+    def available_actions(self) -> list[str]:
+        """All action names this platform services — write actions plus
+        observation (read) actions. The single source of truth a tool surface
+        should validate against."""
+        return [a.name for a in self.config.actions] + list(
+            self.config.observation_actions or []
+        )
+
+    def _observe(self, observation_action: str, *, agent_id: str, **kwargs: Any) -> dict[str, Any]:
+        """Serve a read-only observation action from persisted world state.
+
+        Picks the world's feed table (``messages``/``emails``, else the first
+        non-trace table), optionally filters by ``channel``, and returns both a
+        human-readable ``observation`` string and the raw ``rows``.
+        """
+        feed: str | None = None
+        for candidate in ("messages", "emails"):
+            if candidate in self._tables:
+                feed = candidate
+                break
+        if feed is None:
+            feed = next((t for t in self._tables if t != "trace"), None)
+
+        rows: list[dict[str, Any]] = []
+        if feed:
+            cols = self._table_columns.get(feed, [])
+            query = f"SELECT * FROM {feed}"
+            params: list[Any] = []
+            channel = kwargs.get("channel")
+            if channel and "channel" in cols:
+                query += " WHERE channel = ?"
+                params.append(channel)
+            query += " ORDER BY rowid DESC LIMIT 50"
+
+            conn = sqlite3.connect(self.db_path)
+            try:
+                conn.row_factory = sqlite3.Row
+                rows = [dict(r) for r in conn.execute(query, params).fetchall()]
+            finally:
+                conn.close()
+            rows.reverse()  # chronological order
+
+        return {
+            "success": True,
+            "action": observation_action,
+            "agent_id": agent_id,
+            "observation": self._render_observation(rows, kwargs),
+            "rows": rows,
+            "count": len(rows),
+        }
+
+    @staticmethod
+    def _render_observation(rows: list[dict[str, Any]], kwargs: dict[str, Any]) -> str:
+        """Render observation rows into a compact, LLM-readable transcript."""
+        where = kwargs.get("channel") or "inbox"
+        if not rows:
+            return f"(no messages in {where} yet)"
+        lines = []
+        for r in rows:
+            who = r.get("agent_id") or r.get("author") or r.get("sender") or "?"
+            when = r.get("created_at") or r.get("timestamp") or ""
+            text = r.get("content") or r.get("body") or r.get("subject") or ""
+            lines.append(f"[{when}] {who}: {text}")
+        return "\n".join(lines)
+
     async def running(self) -> None:
         """Dispatch loop: read actions from channel, call handler, respond.
 
@@ -170,24 +238,41 @@ class ConfigurablePlatform:
                 )
                 break
 
-            handler = getattr(self, action_name, None)
-            if handler is None:
-                await self.channel.send_to(
-                    (
-                        message_id,
-                        {
-                            "success": False,
-                            "error": f"Unknown action: {action_name}",
-                        },
-                    )
-                )
-                continue
-
             # Build kwargs from action_info (exclude meta keys)
             kwargs = {
                 k: v
                 for k, v in action_info.items()
                 if k not in ("action", "agent_id")
             }
+
+            handler = getattr(self, action_name, None)
+            if handler is None:
+                # Observation actions (e.g. read_channel, check_inbox) are READS,
+                # not writes — they have no INSERT handler. Serve them from the
+                # persisted world state instead of failing with "Unknown action".
+                if action_name in (self.config.observation_actions or []):
+                    result = self._observe(action_name, agent_id=agent_id, **kwargs)
+                    await self.channel.send_to((message_id, result))
+                    continue
+                # Genuinely unknown: surface it loudly so contract drift between
+                # the tool surface and the engine can't fail silently.
+                logger.warning(
+                    "Unknown action '%s' on platform '%s' (valid: %s)",
+                    action_name,
+                    self.config.name,
+                    self.available_actions(),
+                )
+                await self.channel.send_to(
+                    (
+                        message_id,
+                        {
+                            "success": False,
+                            "error": f"Unknown action: {action_name}",
+                            "valid_actions": self.available_actions(),
+                        },
+                    )
+                )
+                continue
+
             result = await handler(agent_id=agent_id, **kwargs)
             await self.channel.send_to((message_id, result))

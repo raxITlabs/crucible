@@ -137,6 +137,7 @@ class CrucibleEnv:
             world_name=world,
             action_name=action,
             args=args,
+            actor=actor,
         )
         return ActionEvent(
             round=round_num,
@@ -215,10 +216,15 @@ class CrucibleEnv:
         world_name: str,
         action_name: str,
         args: dict[str, Any],
+        actor: str | None = None,
     ) -> dict[str, Any]:
         """Push an action through the world's channel and await its result."""
         channel = self.worlds[world_name]["channel"]
         action_info: dict[str, Any] = {"action": action_name, **args}
+        if actor is not None:
+            # Thread the acting persona through so write handlers persist it and
+            # observations can attribute each message to its author.
+            action_info["agent_id"] = actor
         msg_id = await channel.write_to_receive_queue(action_info)
         response = await channel.read_from_send_queue(msg_id)
         return response[1]
